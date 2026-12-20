@@ -3,7 +3,7 @@ FROM caddy:2-builder AS builder
 RUN xcaddy build \
     --with github.com/lucaslorentz/caddy-docker-proxy/v2 \
     --with github.com/caddy-dns/cloudflare \
-    --with github.com/AndrianBdn/caddycertkeeper
+    --with github.com/AndrianBdn/caddycertkeeper \
     --with github.com/WeidiDeng/caddy-cloudflare-ip
 
 FROM caddy:2-alpine
