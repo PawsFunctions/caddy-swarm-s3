@@ -1,12 +1,20 @@
 name: Build Custom Caddy Image
 
 on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'Dockerfile'
+      - '.github/workflows/**'
+  schedule:
+    # Runs every Sunday at 03:00 UTC to pull latest Caddy & plugin updates
+    - cron: '0 3 * * 0'
   workflow_dispatch:
     inputs:
       tag:
-        description: "Image tag (e.g. latest, v2.9.1)"
-        required: true
-        default: "latest"
+        description: "Extra custom tag (optional, e.g. v2.9.1)"
+        required: false
+        default: ""
         type: string
       platforms:
         description: "Target architectures"
@@ -45,18 +53,26 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Normalize image name to lowercase
+          
+      - name: Extract metadata (tags, labels)
         id: meta
-        run: echo "image_name=${{ github.repository }}" | tr '[:upper:]' '[:lower:]' >> "$GITHUB_OUTPUT"
-
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest
+            type=schedule,pattern={{date 'YYYYMMDD'}}
+            type=sha,prefix=sha-
+            type=raw,value=${{ inputs.tag }},enable=${{ inputs.tag != '' }}
+      
       - name: Build and push Docker image
         uses: docker/build-push-action@v7
         with:
           context: .
-          platforms: ${{ inputs.platforms }}
+          platforms: ${{ inputs.platforms || 'linux/amd64' }}
           push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ steps.meta.outputs.image_name }}:${{ inputs.tag }}
+          pull: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
